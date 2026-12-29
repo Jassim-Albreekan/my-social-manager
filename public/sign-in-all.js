@@ -1,3 +1,4 @@
+// "Sign in to all": works out which sign-ins are missing and leads the owner through them.
 import { LOGINS, MAIN_LOGINS, PASSWORD, WINDOW_ONLY, accountLogin, hasOwnBrowser } from './platform-rules.js';
 
 const browserOf = account => hasOwnBrowser(account) ? account.id : 'shared';
@@ -23,6 +24,7 @@ export function mainLogins(accounts, logins) {
   return [...found.values()];
 }
 
+/** Main logins first, because one of them can open several accounts. */
 function rank(account) {
   if (accountLogin(account) === PASSWORD) return 3;
   if (WINDOW_ONLY.includes(account.platform)) return 2;

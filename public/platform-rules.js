@@ -127,6 +127,7 @@ export function missingAnswers(account) {
   return unanswered(account.platform, country, language, setting => accountDefault(account, setting));
 }
 
+/** "Public" is called "Everyone" on TikTok. */
 export function platformVisibility(platform, visibility) {
   if (['public', 'everyone'].includes(visibility.toLowerCase())) return platform === 'TikTok' ? 'Everyone' : 'Public';
   return visibility;
@@ -152,6 +153,7 @@ export function resolveFields(account, template, destination) {
   };
 }
 
+// Hashtags and @mentions in any language, but not inside a word, a link, or an email address.
 const HASHTAG = /(?<![\p{L}\p{M}\p{N}_&/])#[\p{L}\p{M}\p{N}_]+/gu;
 const MENTION = /(?<![\p{L}\p{M}\p{N}_./])@[\p{L}\p{N}_]+/gu;
 
@@ -169,8 +171,10 @@ export function postText(post) {
   return [body, added.join(' ')].filter(Boolean).join(post.platform === 'X' ? ' ' : '\n\n');
 }
 
+// What X counts as a link: a full address, or a name with a common ending.
 const LINK = /https?:\/\/\S+|(?<![\p{L}\p{N}@._-])(?:[a-z0-9-]+\.)+(?:com|net|org|io|co|me|tv|app|dev|info|sa|ae|kw|bh|qa|om|uk)(?![\p{L}\p{N}_-])(?:\/\S*)?/giu;
 const EMOJI = /\p{RGI_Emoji}/gv;
+// Character ranges that X counts as 1. Everything else counts as 2.
 const SINGLE_WEIGHT = [[0, 4351], [8192, 8205], [8208, 8223], [8242, 8247]];
 
 /** X counts a link as 23, an emoji as 2, and Latin or Arabic letters as 1 (twitter-text configuration v3). */
@@ -193,6 +197,7 @@ export function tagLength(tags) {
 
 const number = value => value.toLocaleString('en-US');
 
+/** Compares a post with the limits of its platform. */
 export function checkPost(post, { now = Date.now(), duration } = {}) {
   const rule = RULES[post.platform];
   const errors = [];

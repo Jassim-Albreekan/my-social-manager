@@ -1,3 +1,4 @@
+// The local web server. It serves the pages in public/, answers the /api calls, and stores uploads and backups.
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createReadStream, createWriteStream } from 'node:fs';
@@ -15,6 +16,7 @@ import { createSignIns, type SignInBrowser } from './sign-in.ts';
 import type { Account } from './contracts.ts';
 
 const publicDir = fileURLToPath(new URL('../public', import.meta.url));
+// Largest video or cover (16 GB) and largest backup (256 GB) that SMM accepts.
 const mediaLimit = 16 * 1024 ** 3;
 const backupLimit = 256 * 1024 ** 3;
 const mimeTypes: Record<string, string> = {
@@ -40,6 +42,7 @@ function json(response: ServerResponse, status: number, content: unknown) {
   response.end(JSON.stringify(content));
 }
 
+/** Reads a JSON request of up to 16 MB. */
 async function jsonBody(request: IncomingMessage): Promise<Record<string, unknown>> {
   if (!request.headers['content-type']?.startsWith('application/json')) throw new HttpError(415, 'Expected JSON data.');
   const chunks: Buffer[] = [];
@@ -56,6 +59,7 @@ async function jsonBody(request: IncomingMessage): Promise<Record<string, unknow
   return parsed;
 }
 
+/** Saves an upload to disk while it arrives, and stops when it passes the limit. */
 async function writeUpload(request: IncomingMessage, target: string, limit: number) {
   if (Number(request.headers['content-length']) > limit) throw new HttpError(413, 'The file is too large.');
   let size = 0;
@@ -69,6 +73,7 @@ async function writeUpload(request: IncomingMessage, target: string, limit: numb
   return size;
 }
 
+/** Sends a media file. A video player asks for parts of it with the Range header. */
 async function streamMedia(request: IncomingMessage, response: ServerResponse, path: string, mime: string) {
   const { size } = await stat(path);
   const range = request.headers.range;
@@ -76,6 +81,7 @@ async function streamMedia(request: IncomingMessage, response: ServerResponse, p
   let start = 0;
   let end = size - 1;
   if (range) {
+    // "bytes=100-200" is a part, "bytes=100-" runs to the end, and "bytes=-200" is the last 200 bytes.
     const matched = /^bytes=(\d*)-(\d*)$/.exec(range);
     if (matched?.[1]) {
       start = Number(matched[1]);
@@ -95,6 +101,7 @@ async function streamMedia(request: IncomingMessage, response: ServerResponse, p
   await pipeline(createReadStream(path, { start, end }), response);
 }
 
+/** Removes the folder and any characters that Windows does not allow, then checks the file type. */
 function filenameFrom(input: string | null) {
   const name = win32.basename(input ?? '').replace(/[\x00-\x1f<>:"/\\|?*]/g, '_').trim();
   const mime = mimeTypes[extname(name).toLowerCase()];
@@ -102,6 +109,7 @@ function filenameFrom(input: string | null) {
   return { name, mime };
 }
 
+/** The data folder in use. After a restore, active.txt names the new one. */
 async function activeDirectory(root: string) {
   let active;
   try { active = (await readFile(join(root, 'active.txt'), 'utf8')).trim(); }
@@ -115,6 +123,7 @@ async function activeDirectory(root: string) {
   return path;
 }
 
+/** Starts SMM on 127.0.0.1, so only this PC can reach it. */
 export async function startServer({ root, port, browser = createEdge() }: { root: string; port: number; browser?: SignInBrowser }) {
   root = resolve(root);
   const scratch = join(root, 'scratch');
@@ -146,6 +155,7 @@ export async function startServer({ root, port, browser = createEdge() }: { root
     response.on('close', stop);
   }
 
+  /** Passes clicks, typing, and approved files to the browser shown inside SMM. */
   async function controlLive({ accountId, events, action, deliveryId, asset }: Record<string, unknown>) {
     const session = liveSession(accountId);
     if (action === 'close') return session.close();
@@ -161,6 +171,7 @@ export async function startServer({ root, port, browser = createEdge() }: { root
     for (const event of events) await session.input(event);
   }
 
+  /** Unpacks a backup into a new folder and switches to it. The old data stays in use if anything fails. */
   async function restore(request: IncomingMessage) {
     const id = randomUUID();
     const archive = join(scratch, `${id}.smm-backup`);
@@ -176,12 +187,14 @@ export async function startServer({ root, port, browser = createEdge() }: { root
         for (const asset of state.media) {
           if ((await stat(mediaPath(directory, asset.id))).size !== asset.size) throw new Error('The backup has an incomplete media file.');
         }
+        // A backup cannot prove a sign-in or an unfinished delivery, so both must be checked again.
         for (const account of state.accounts) replacement.mutate('account.session', { accountId: account.id, sessionStatus: 'unknown' });
         for (const delivery of state.deliveries.filter(item => ['queued', 'running', 'needs_attention'].includes(item.status))) {
           replacement.mutate('delivery.update', { deliveryId: delivery.id, status: 'needs_attention', uncertain: true,
             issue: 'This backup has no confirmation for the delivery. Verify the result in Studio before retrying.' });
         }
       }
+      // Write the new folder name to a temporary file and rename it, so active.txt is never half written.
       const handle = await open(pointer, 'wx');
       try { await handle.writeFile(`data-${id}`); await handle.sync(); }
       finally { await handle.close(); }
@@ -210,6 +223,7 @@ export async function startServer({ root, port, browser = createEdge() }: { root
     response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     try {
+      // Refuse requests that come from other websites.
       if (request.headers.host !== host || (request.headers.origin && request.headers.origin !== origin) ||
           request.headers['sec-fetch-site'] === 'cross-site') throw new HttpError(403, 'SMM accepts requests from its local window.');
       const url = new URL(request.url ?? '/', origin);
@@ -236,6 +250,7 @@ export async function startServer({ root, port, browser = createEdge() }: { root
         return response.end(request.method === 'HEAD' ? null : contents);
       }
       if (request.method !== 'POST') throw new HttpError(405, 'Method not supported.');
+      // Other websites cannot send this header without permission.
       if (request.headers['x-smm'] !== '1') throw new HttpError(403, 'Send this request from the SMM window.');
       if (pathname === '/api/live') {
         await controlLive(await jsonBody(request));
@@ -253,7 +268,9 @@ export async function startServer({ root, port, browser = createEdge() }: { root
         if (pathname === '/api/mutate') {
           const { action, payload } = await jsonBody(request);
           if (typeof action !== 'string' || !payload || typeof payload !== 'object' || Array.isArray(payload)) throw new HttpError(400, 'Invalid action.');
+          // SMM makes these changes itself, never the page.
           if (['delivery.update', 'media.add', 'account.session'].includes(action)) throw new HttpError(403, 'Use the corresponding SMM action.');
+          // Remove the record first, then the files that belonged to it.
           if (action.endsWith('.delete') || action === 'delivery.cancel') {
             if (pending !== 1 || runner.busy()) throw new HttpError(409, 'Wait for the active operation to finish before removing this item.');
             const result = store.mutate(action, payload as Record<string, unknown>) as { removedMedia: string[]; removedDeliveries: string[] };

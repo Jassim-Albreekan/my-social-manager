@@ -1,3 +1,4 @@
+/* The look of the Calendar and Analytics pages. */
 .insights-page { display: grid; gap: 16px; min-width: 0; }
 .insight-panel { min-width: 0; padding: 18px; border: 1px solid #e7deed; border-radius: 14px; background: #fff; }
 .insight-panel h2 { margin: 0 0 12px; font-size: 1rem; }

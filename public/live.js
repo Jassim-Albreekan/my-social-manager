@@ -1,3 +1,4 @@
+// The browser area inside SMM: account tabs, the page picture, and the mouse and keyboard.
 import { WINDOW_ONLY } from './platform-rules.js';
 import { isSignedIn } from './sign-in-all.js';
 import { button, escapeHtml as e, icon, platformBadge } from './ui.js';
@@ -34,6 +35,7 @@ export function place(account, note) {
 /** The app's part of a split, in percent. */
 export const appShare = value => Number.isFinite(value) ? Math.round(Math.min(70, Math.max(25, value))) : 40;
 
+// DevTools numbers for Alt, Ctrl, Meta, and Shift, added together.
 const modifiers = event => (event.altKey ? 1 : 0) | (event.ctrlKey ? 2 : 0) | (event.metaKey ? 4 : 0) | (event.shiftKey ? 8 : 0);
 
 const STORED = 'smm-browser';
@@ -59,6 +61,7 @@ export function createLive(root, { call, notify, accounts, signIns, deliveries, 
 
   const post = body => call('/api/live', { accountId: account.id, ...body });
 
+  /** Sends input in order and in groups, so fast typing is not lost. */
   async function send(event) {
     if (!stream) return;
     // Only the latest pointer position matters while SMM is busy.
@@ -84,6 +87,7 @@ export function createLive(root, { call, notify, accounts, signIns, deliveries, 
     part('ask').hidden = !html;
   }
 
+  /** Offers the approved files when the page asks for one. */
   function askForFile() {
     const jobs = prepared();
     ask(jobs.length
@@ -91,6 +95,7 @@ export function createLive(root, { call, notify, accounts, signIns, deliveries, 
       : `<p>The page is asking for a file. Choose <strong>Prepare in Studio</strong> in Planner first, so the approved video is ready here.</p>${button('OK', { kind: 'tiny', value: 'dismiss' })}`);
   }
 
+  /** Handles what the hidden browser sends: pictures, address changes, questions, and closing. */
   function receive(event) {
     if (event.type === 'frame') {
       frame = event;
@@ -282,6 +287,7 @@ export function createLive(root, { call, notify, accounts, signIns, deliveries, 
     const stage = part('stage');
     const keys = part('keys');
     const buttons = ['left', 'middle', 'right'];
+    // Convert a place on the picture to the same place on the real page.
     const point = event => {
       const box = part('picture').getBoundingClientRect();
       return { x: Math.round((event.clientX - box.left) * frame.width / box.width), y: Math.round((event.clientY - box.top) * frame.height / box.height) };

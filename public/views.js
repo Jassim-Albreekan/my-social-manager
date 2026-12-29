@@ -1,3 +1,4 @@
+// The page frame, and the Dashboard, Workspaces, Planner, and Settings pages.
 import { dashboardPerformance } from './insights.js';
 import { AI_ANSWERS, PASSWORD, PROMOTIONS, accountLogin, missingAnswers } from './platform-rules.js';
 import { isSignedIn, mainLogins } from './sign-in-all.js';
@@ -20,6 +21,7 @@ const statusLabels = {
   published: ['Published', 'good'], needs_attention: ['Needs attention', 'warning'], superseded: ['Superseded', ''],
 };
 
+/** The sign-in status shown next to an account. */
 function session(account, note) {
   if (note?.phase === 'open') return pill(note.inside ? 'Browser open' : 'Window open', 'note');
   if (note?.phase === 'checking') return pill('Checking…', 'note');
@@ -57,6 +59,7 @@ function profileStatus(account) {
   return length ? pill(`${length} ${length === 1 ? 'answer' : 'answers'} needed`, 'warning') : pill('Profile saved', 'good');
 }
 
+/** The top bar and menu around every page. */
 export function shell(state, view, content, browserShown = false) {
   const connected = state.accounts;
   const marks = [...new Set(connected.map(account => account.platform))].slice(0, 3);
@@ -103,6 +106,7 @@ function deliveryRow(delivery, state) {
     <div class="h-stack">${url ? `<a class="button button-tiny" target="_blank" rel="noopener noreferrer" href="${e(url)}">Open in Studio ${icon('external', 13)}</a>` : ''}${button('Details', { kind: 'tiny', action: 'delivery-details', value: delivery.id })}</div></article>`;
 }
 
+/** Groups deliveries by template and stops after the chosen number of videos. */
 function groupVideos(deliveries, count) {
   const groups = new Map();
   for (const delivery of deliveries) {

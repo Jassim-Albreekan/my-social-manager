@@ -1,3 +1,4 @@
+// Dates and times for the Calendar, shown in any time zone.
 export const DEFAULT_ZONE = 'Asia/Riyadh';
 const dates = new Map();
 const times = new Map();
@@ -17,6 +18,7 @@ export const isDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
 export function shiftDay(day, amount) {
+  // Noon keeps the date the same when days are added.
   const date = new Date(day + 'T12:00:00Z');
   date.setUTCDate(date.getUTCDate() + amount);
   return date.toISOString().slice(0, 10);
@@ -30,6 +32,7 @@ export function shiftPeriod(day, view, amount) {
   return date.toISOString().slice(0, 10);
 }
 
+/** The days in a calendar view. Weeks start on Monday, a month shows 6 weeks, and a year gives the first day of each month. */
 export function periodDays(day, view) {
   if (view === '3day') return Array.from({ length: 3 }, (_, i) => shiftDay(day, i));
   if (view === 'year') return Array.from({ length: 12 }, (_, i) => `${day.slice(0, 4)}-${String(i + 1).padStart(2, '0')}-01`);

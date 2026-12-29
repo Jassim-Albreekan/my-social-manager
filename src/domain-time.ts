@@ -1,3 +1,4 @@
+// Dates and time zones for publish times.
 export function calendarZone(value: unknown) {
   if (typeof value !== 'string' || !value || value.length > 100 || /^[+-]/.test(value)) {
     throw new Error('Use a named time zone such as Asia/Riyadh.');
@@ -30,6 +31,7 @@ export function utcTime(value: unknown, label: string) {
   }
 }
 
+/** Converts a local time to UTC. When the clocks change, a time that is skipped or happens twice is refused. */
 export function localTimeToUtc(date: string, time: string, zone: string) {
   try {
     const local = Temporal.PlainDateTime.from(`${date}T${time}`);

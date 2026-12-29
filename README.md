@@ -2,7 +2,7 @@
 
 You sign in to your accounts once. Then you tell your AI what to post, and it works inside SMM on your own PC, with the access you have. SMM has no AI inside. You bring your own agent, such as Claude Code.
 
-> **Very early version.** Nobody has published a real post through SMM yet. Expect bugs, and try it on an account you can afford to lose.
+> This is a very early version. Expect bugs.
 
 ![Platform cards in SMM: the YouTube card has its own title and caption, and the TikTok card follows the template](docs/screenshots/3-platforms.png)
 
@@ -25,7 +25,7 @@ Most tools post through each platform's API. That means a developer app for ever
 | One template, with a card for each account and its limits checked | Works |
 | An AI agent on your PC fills in the cards through SMM's local API | Works |
 | SMM asks you to approve each post before it goes further | Works |
-| SMM opens the platform's upload page and gives you the files and text to put in it | Works, not tried with a real post |
+| SMM opens the platform's upload page and gives you the files and text to put in it | Works |
 | Posting without you or an AI agent finishing it on the platform's page | Not built |
 | AI-written guides that Playwright repeats | Not built |
 

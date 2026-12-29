@@ -1,3 +1,4 @@
+// The Calendar and Analytics pages.
 import { DEFAULT_ZONE, cityName, dayInZone, isDay, periodDays, shiftDay, shiftPeriod, timeInZone, validZone } from './calendar-time.js';
 import { COUNT_METRICS, measurePerformance } from './metrics.js';
 import { dateTimeInput, localInstant } from './ui.js';
@@ -14,6 +15,7 @@ const localDate = (day, options) => new Intl.DateTimeFormat('en-US', { timeZone:
 const metric = value => value == null ? '<span class="insight-muted">Unavailable</span>' : number.format(value);
 const dateTime = (value, zone) => value ? `${localDate(dayInZone(value, zone), { month: 'short', day: 'numeric' })}, ${timeInZone(value, zone)}` : 'Never';
 
+/** The time range and filters chosen in Analytics. */
 function performanceOptions(params, zone, now = Date.now()) {
   const window = params.get('window') ?? '7d';
   const durations = { '12h': 12, '24h': 24, '7d': 168, '30d': 720 };
@@ -33,6 +35,7 @@ function performanceOptions(params, zone, now = Date.now()) {
     accounts: (params.get('accounts') ?? '').split(',').filter(Boolean) };
 }
 
+/** The moment a day starts in a time zone. It searches for it, because clock changes move midnight. */
 function firstInstant(day, zone) {
   const midnight = Date.parse(day + 'T00:00:00Z');
   let lower = midnight - 36 * 3600_000;
@@ -135,6 +138,7 @@ export function renderCalendar(state, params) {
   </div>`;
 }
 
+/** Splits the time range into 7 bars of views. */
 function trend(state, settings, zone) {
   if (settings.end <= settings.start) return '';
   const cuts = 7;
@@ -195,6 +199,7 @@ export function renderAnalytics(state, params) {
     </div></div>`;
 }
 
+/** Reads a CSV file, including values in quotes. */
 function readCsv(text) {
   const rows = [];
   let values = [];
@@ -228,6 +233,7 @@ function readCsv(text) {
   });
 }
 
+/** Connects the buttons and forms of both pages. */
 export function bindInsights(root, { state, params, go, mutate, call, notify, showAccount }) {
   const act = async run => { try { await run(); } catch (error) { notify(error instanceof Error ? error.message : String(error), 'error'); } };
   root.querySelectorAll('[data-insight-date], [data-insight-mode]').forEach(button => button.addEventListener('click', () => {

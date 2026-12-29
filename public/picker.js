@@ -1,5 +1,7 @@
+// The list you can type in, used for country and language.
 import { escapeHtml as e } from './ui.js';
 
+/** Text without accents or capital letters, so "Turkiye" finds "Türkiye". */
 const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/’/g, "'").trim().toLowerCase();
 
 /** The options that match what was typed: names that start with it, then names with a later word that does. */

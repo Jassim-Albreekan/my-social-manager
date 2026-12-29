@@ -1,3 +1,4 @@
+// Shows a hidden Edge page inside SMM: pictures go out, and clicks, typing, and files come in.
 import type { HiddenUser } from './edge.ts';
 
 /** What the page inside SMM needs to show and follow a hidden browser. */
@@ -29,6 +30,7 @@ function unsupported(): never {
   throw Object.assign(new Error('This browser input is not supported.'), { statusCode: 400 });
 }
 
+// Only plain, expected values reach the browser.
 const number = (value: unknown, min = -10_000, max = 10_000) =>
   typeof value === 'number' && value >= min && value <= max ? value : unsupported();
 const string = (value: unknown, max: number) => typeof value === 'string' && value.length <= max ? value : unsupported();
@@ -55,6 +57,7 @@ export async function startLive({ control, gone, leave }: HiddenUser, url: strin
     for (const listener of listeners) listener(event);
   }
 
+  /** Brings a tab to the front and starts sending its pictures. */
   async function show(session: string) {
     await send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: false }, session);
     await send('Page.bringToFront', {}, session);
@@ -84,6 +87,7 @@ export async function startLive({ control, gone, leave }: HiddenUser, url: strin
     latest.delete('dialog');
   }
 
+  /** Shows a new tab, such as a sign-in popup. */
   async function adopt(target: string) {
     const { sessionId: session } = await control.send('Target.attachToTarget', { targetId: target, flatten: true }) ?? {};
     if (!session) return;
@@ -97,6 +101,7 @@ export async function startLive({ control, gone, leave }: HiddenUser, url: strin
     await announce(target);
   }
 
+  /** A tab was closed. Shows the one before it, or ends when none is left. */
   function drop(target: string) {
     const index = tabs.findIndex(tab => tab.target === target);
     if (index < 0) return;
@@ -118,6 +123,7 @@ export async function startLive({ control, gone, leave }: HiddenUser, url: strin
     if (method === 'Target.targetInfoChanged' && params.targetInfo.targetId === current()?.target) {
       emit({ type: 'page', url: params.targetInfo.url, title: params.targetInfo.title });
     }
+    // Edge sends the next picture after this answer.
     if (method === 'Page.screencastFrame') void send('Page.screencastFrameAck', { sessionId: params.sessionId }, sessionId);
     if (!sessionId || sessionId !== current()?.session) return;
     if (method === 'Page.screencastFrame') emit({ type: 'frame', data: params.data, width: params.metadata.deviceWidth, height: params.metadata.deviceHeight });
@@ -139,6 +145,7 @@ export async function startLive({ control, gone, leave }: HiddenUser, url: strin
     await send('Page.navigate', { url: address });
   }
 
+  /** Closes the browser when nobody has watched it for an hour. */
   function watchForNobody() {
     clearTimeout(abandoned);
     if (!listeners.size) abandoned = setTimeout(() => void end(), ABANDONED_MS).unref();
@@ -169,10 +176,12 @@ export async function startLive({ control, gone, leave }: HiddenUser, url: strin
       case 'key': {
         const type = one(event.type, KEYS);
         const key = string(event.key, 40);
+        // Enter needs a character with it, or the page ignores it.
         const text = type === 'keyDown' && key === 'Enter' ? '\r' : undefined;
         void send('Input.dispatchKeyEvent', {
           type: type === 'keyDown' && !text ? 'rawKeyDown' : type, key, code: string(event.code, 40), modifiers, text,
           windowsVirtualKeyCode: number(event.keyCode, 0, 255),
+          // 2 means Ctrl, so this is Ctrl+A.
           commands: type === 'keyDown' && modifiers === 2 && key.toLowerCase() === 'a' ? ['selectAll'] : undefined,
         });
         return;

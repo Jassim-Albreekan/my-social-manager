@@ -1,7 +1,9 @@
+// Adds up views, likes, comments, shares, and watch time for Analytics.
 export const COUNT_METRICS = ['views', 'likes', 'comments', 'shares'];
 export const AVAILABLE_METRICS = [...COUNT_METRICS, 'watchMinutes'];
 const asTime = value => value ? Date.parse(value) : NaN;
 
+/** Groups the saved numbers by video, oldest first. */
 function sortedSeries(snapshots, accountIds, end) {
   const series = new Map();
   for (const sample of snapshots) {
@@ -16,6 +18,7 @@ function sortedSeries(snapshots, accountIds, end) {
   return series.values();
 }
 
+/** What a video gained in the time range. Studio shows totals, so the first total is taken from the last. */
 function measureSeries(series, start) {
   const latest = series.at(-1);
   const metrics = {};
@@ -26,6 +29,7 @@ function measureSeries(series, start) {
     const observations = inside.filter(sample => Number.isFinite(sample.metrics?.[metric]));
     const last = observations.at(-1);
     if (!last) continue;
+    // A video published inside the range counts in full.
     if (published >= start && published <= last.captured) {
       metrics[metric] = last.metrics[metric];
     } else if (observations.length > 1 && observations[0].captured < last.captured) {
@@ -42,6 +46,7 @@ function addMetrics(target, values, keys = AVAILABLE_METRICS) {
   }
 }
 
+/** Totals for the chosen accounts, by account, platform, and video. */
 export function measurePerformance(state, { start, end = Date.now(), platforms, accounts, signedIn = false }) {
   const selected = state.accounts.filter(account =>
     (!signedIn || account.sessionStatus === 'signed_in') &&

@@ -1,3 +1,4 @@
+// Starts Microsoft Edge with a separate profile for each workspace or account, and reads who is signed in.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
@@ -53,6 +54,7 @@ const FLAGS = ['--no-first-run', '--no-default-browser-check', '--disable-backgr
 
 type Message = { method: string; params: any; sessionId?: string };
 
+/** Talks to Edge through its DevTools connection. Each answer carries the number of its request. */
 async function connect(url: string) {
   const socket = new WebSocket(url);
   await new Promise<void>((resolve, reject) => {
@@ -87,6 +89,7 @@ const exited = (child: ChildProcess) => child.exitCode !== null || child.signalC
 
 const endpointFile = (profile: string) => join(profile, 'DevToolsActivePort');
 
+/** Edge writes its port and address to this file when it is ready. */
 async function endpointOf(profile: string) {
   const [port, path] = (await readFile(endpointFile(profile), 'utf8').catch(() => '')).trim().split('\n');
   return port && path ? { url: `ws://127.0.0.1:${port}${path.trim()}` } : undefined;
@@ -153,6 +156,7 @@ async function readPage<T>(control: Connection, { url, read }: Page): Promise<T 
 
 type Cookie = { name: string; domain: string; expires: number };
 
+/** Whether the browser still holds each wanted cookie. */
 async function savedCookies(control: Connection, ...wanted: [name: string, site: string][]) {
   const { cookies = [] } = await control.send('Storage.getCookies') ?? {};
   return wanted.map(([name, site]) => cookies.some((cookie: Cookie) => cookie.name === name && (cookie.domain === site || cookie.domain === `.${site}`)));
@@ -178,6 +182,7 @@ async function channelId(control: Connection, handle: string) {
   });
 }
 
+/** Finds the signed-in account on one platform. */
 async function readAccount(control: Connection, account: Account, pages: typeof PAGES): Promise<Seen> {
   if (account.platform === 'X') return savedXSignIn(control);
   const found = await readPage<Seen>(control, pages[account.platform]);

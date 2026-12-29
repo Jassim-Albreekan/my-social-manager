@@ -1,3 +1,4 @@
+// SMM.exe. It runs src/launch.ts with the bundled Node and shows a message if SMM cannot start.
 using System;
 using System.Diagnostics;
 using System.IO;

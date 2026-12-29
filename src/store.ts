@@ -1,3 +1,4 @@
+// The database. It checks and saves workspaces, accounts, media, templates, deliveries, and numbers in one SQLite file.
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
@@ -16,6 +17,7 @@ type EntityTable = 'workspaces' | 'accounts' | 'media' | 'templates' | 'deliveri
 export const DATABASE_FILE = 'smm.sqlite';
 
 const SESSION_STATES: SessionStatus[] = ['unknown', 'signed_in', 'sign_in_needed'];
+/** Which status a delivery may move to from each status. */
 const DELIVERY_TRANSITIONS: Record<DeliveryStatus, DeliveryStatus[]> = {
   queued: ['running', 'needs_attention', 'scheduled', 'published'],
   running: ['running', 'queued', 'needs_attention', 'scheduled', 'published'],
@@ -25,6 +27,7 @@ const DELIVERY_TRANSITIONS: Record<DeliveryStatus, DeliveryStatus[]> = {
   superseded: [],
 };
 
+/** Each table keeps the full record as JSON in "data". The other columns are for searching and links. */
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS workspaces (id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK (json_valid(data))) STRICT;
   CREATE TABLE IF NOT EXISTS accounts (
@@ -58,6 +61,7 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS snapshots_workspace_time ON snapshots (workspace_id, captured_at);
 `;
 
+// Checks for incoming values. Each one returns the value or stops with a message for the owner.
 function fail(message: string, statusCode = 400): never {
   throw Object.assign(new Error(message), { statusCode });
 }
@@ -113,6 +117,7 @@ function validUrl(value: unknown) {
   return url.toString();
 }
 
+/** A new workspace starts in the PC's time zone. */
 function makeWorkspace(id: string, name: string, timezone = Temporal.Now.timeZoneId()): Workspace {
   return {
     id, name, timezone,
@@ -146,6 +151,7 @@ function sharedAnswers(input: Input): SharedAnswers {
   return answers;
 }
 
+// Deliveries grouped by video and account, to notice when the same video would be posted twice.
 type DeliveryIndex = Map<string, Delivery[]>;
 const deliveryKey = (mediaId: string, accountId: string) => `${mediaId}/${accountId}`;
 
@@ -163,15 +169,18 @@ function indexDeliveries(deliveries: Delivery[]): DeliveryIndex {
   return index;
 }
 
+/** One form for a handle, so @Name and @name count as the same account. */
 function identityKey(identity: string) { return identity.normalize('NFKC').toLowerCase(); }
 
 function read<T>(row: Record<string, unknown>): T { return JSON.parse(row.data as string) as T; }
 
+/** Opens the database, creates it on the first start, and updates older data. */
 export function createStore(location: string) {
   const directory = resolve(location);
   mkdirSync(directory, { recursive: true });
   const db = new DatabaseSync(resolve(directory, DATABASE_FILE));
   try {
+    // Wait up to 5 seconds for a lock, enforce links between tables, and allow reading while writing (WAL).
     db.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA trusted_schema = OFF; PRAGMA journal_mode = WAL;');
     db.exec(SCHEMA);
     transaction(() => {
@@ -220,6 +229,7 @@ export function createStore(location: string) {
     }
   }
 
+  /** Runs all the changes or none of them. */
   function transaction<T>(run: () => T) {
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -277,6 +287,7 @@ export function createStore(location: string) {
     return rows<Delivery>('SELECT data FROM deliveries WHERE template_id = ? ORDER BY revision DESC, rowid DESC', templateId);
   }
 
+  /** Gives the ready templates a new revision when something they use has changed, so an old review cannot approve them. */
   function bumpOpenReviews(workspaceId: string, relevant: (template: Template) => boolean) {
     for (const template of inWorkspace<Template>('templates', workspaceId)) {
       if (template.ready && relevant(template) && !pastDeliveries(template.id).some(job => job.revision === template.revision)) {
@@ -285,6 +296,7 @@ export function createStore(location: string) {
     }
   }
 
+  /** Creates a workspace, or changes its name and settings. */
   function updateWorkspace(input: Input, settings: boolean) {
     const existing = settings ? requireWorkspace(input.workspaceId) : input.id === undefined ? undefined : requireWorkspace(input.id);
     const workspace = existing ?? makeWorkspace(randomUUID(), str(input.name, 'Workspace name', 120).trim());
@@ -317,6 +329,7 @@ export function createStore(location: string) {
     return putWorkspace(workspace);
   }
 
+  /** Adds or edits an account. An account with history cannot change to another handle. */
   function saveAccount(input: Input) {
     const workspace = requireWorkspace(input.workspaceId);
     const existing = input.id === undefined ? undefined : requireAccount(input.id, workspace.id);
@@ -352,6 +365,7 @@ export function createStore(location: string) {
     return account;
   }
 
+  /** Saves the answers that are reused for every post of an account. */
   function saveProfile(input: Input) {
     const account = requireAccount(input.accountId);
     const before = accountProfile(account);
@@ -382,6 +396,7 @@ export function createStore(location: string) {
     return media;
   }
 
+  /** Checks the post fields that a template or a platform card may set. */
   function postFields(input: Input, workspaceId: string): Partial<PostFields> {
     const fields: Partial<PostFields> = {};
     if (input.title !== undefined) fields.title = str(input.title, 'Title', 500, true);
@@ -400,6 +415,7 @@ export function createStore(location: string) {
     return fields;
   }
 
+  /** Checks the platform cards of a template. */
   function destinationList(value: unknown, workspaceId: string) {
     const selected = new Set<string>();
     return list(value, 'Destinations', 100).map(entry => {
@@ -417,6 +433,7 @@ export function createStore(location: string) {
     });
   }
 
+  /** Saves a template as a new revision. Approvals that were not sent yet are cancelled. */
   function saveTemplate(input: Input) {
     const workspace = requireWorkspace(input.workspaceId);
     const media = requireMedia(input.mediaId, workspace.id, 'video');
@@ -455,6 +472,7 @@ export function createStore(location: string) {
     return template;
   }
 
+  /** Makes one template per selected video from the workspace defaults. */
   function saveTemplateBatch(input: Input) {
     const workspace = requireWorkspace(input.workspaceId);
     const mediaIds = [...new Set(list(input.mediaIds, 'Videos', 500).map(id))];
@@ -466,6 +484,7 @@ export function createStore(location: string) {
     }));
   }
 
+  /** The final post for one account, with its publish time in UTC. */
   function resolvePost(workspace: Workspace, template: Template, destination: Destination) {
     const account = requireAccount(destination.accountId, workspace.id);
     let scheduledAt = destination.mode === 'now' ? null : destination.scheduledAt ?? null;
@@ -481,6 +500,7 @@ export function createStore(location: string) {
     return approved;
   }
 
+  /** Builds one row of the Review page: what will be posted, what changed, and what blocks approval. */
   function reviewItem(workspace: Workspace, template: Template, history: Delivery[], deliveries: DeliveryIndex): ReviewItem {
     const review: ReviewItem = { template, destinations: [], error: null, needsSetup: false };
     let setupError: string | undefined;
@@ -514,6 +534,7 @@ export function createStore(location: string) {
     return review;
   }
 
+  /** Turns reviewed templates into deliveries. The approved post is copied, so later edits cannot change it. */
   function approveTemplates(input: Input) {
     const workspace = requireWorkspace(input.workspaceId);
     const selected = new Set<string>();
@@ -547,6 +568,7 @@ export function createStore(location: string) {
     });
   }
 
+  /** Moves a delivery to its next status. An uncertain one must be checked in Studio before a retry. */
   function updateDelivery(input: Input) {
     const job = get<Delivery>('deliveries', id(input.deliveryId));
     if (!job) fail('Delivery not found.', 404);
@@ -571,6 +593,7 @@ export function createStore(location: string) {
     return updated;
   }
 
+  /** Saves numbers read from Studio. The same video and time is saved once. */
   function addAnalytics(input: Input) {
     const account = requireAccount(input.accountId);
     const values = list(input.snapshots, 'Analytics snapshots', 10000);
@@ -608,6 +631,7 @@ export function createStore(location: string) {
     return snapshots;
   }
 
+  /** Deletes an item when nothing else needs it. Returns the files that the server must delete. */
   function removeItem(action: string, input: Input) {
     const workspace = requireWorkspace(input.workspaceId);
     const target = action === 'workspace.delete' ? workspace.id : id(input.id);
@@ -671,6 +695,7 @@ export function createStore(location: string) {
     return { removedMedia, removedDeliveries };
   }
 
+  /** Every change goes through here, inside one transaction. */
   function mutate(action: string, input: Input) {
     try {
       return transaction(() => {
@@ -705,6 +730,7 @@ export function createStore(location: string) {
     }
   }
 
+  /** Everything the pages need for one workspace. */
   function state(workspaceId?: string): WorkspaceState {
     const allWorkspaces = rows<Workspace>('SELECT data FROM workspaces ORDER BY rowid');
     const workspace = workspaceId === undefined ? allWorkspaces[0] : requireWorkspace(workspaceId);
@@ -728,6 +754,7 @@ export function createStore(location: string) {
       if (review.error && !review.needsSetup) continue;
       for (const { accountId, current } of review.destinations) {
         if (!current.scheduledAt || prior.some(job => job.accountId === accountId && job.uncertain)) continue;
+        // Show posts that are not approved yet in the calendar as planned.
         calendar.push({
           id: `planned:${template.id}:${accountId}`, workspaceId: template.workspaceId, templateId: template.id,
           revision: template.revision, accountId, approved: current, createdAt: template.updatedAt,

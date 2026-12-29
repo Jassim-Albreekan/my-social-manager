@@ -1,4 +1,6 @@
+// Small pieces shared by all pages: icons, buttons, lists, labels, and dates.
 const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+/** Makes text safe to place in the page. */
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => entities[char]);
 
 export const platforms = ['TikTok', 'YouTube', 'Instagram', 'Facebook', 'X'];
@@ -55,6 +57,7 @@ export function formatDate(iso, zone, options = { dateStyle: 'medium', timeStyle
   return new Intl.DateTimeFormat('en', { timeZone: zone, ...options }).format(new Date(iso));
 }
 
+/** A saved time as the date field of the page needs it. */
 export function dateTimeInput(iso, zone) {
   if (!iso) return '';
   const parts = timeParts(new Date(iso), zone);
@@ -66,10 +69,12 @@ function timeParts(date, zone) {
   return Object.fromEntries(format.formatToParts(date).map(part => [part.type, part.value]));
 }
 
+/** Converts a time typed in a time zone to UTC. */
 export function localInstant(value, zone) {
   const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? value : '';
   const anchor = Date.parse(normalized + ':00Z');
   if (!Number.isFinite(anchor)) throw new Error('Choose a valid local time.');
+  // Try the zone's offset a day before, now, and a day after. Two matches mean the clocks changed.
   const offsets = new Set([-24, 0, 24].map(hours => {
     const sample = anchor + hours * 3600000;
     return Date.parse(dateTimeInput(new Date(sample).toISOString(), zone) + ':00Z') - sample;
@@ -80,6 +85,7 @@ export function localInstant(value, zone) {
   return new Date(candidates[0]).toISOString();
 }
 
+/** The link if it is a plain HTTPS address, or nothing. */
 export function httpsLink(value) {
   try {
     const url = new URL(value);

@@ -1,3 +1,4 @@
+// Takes an approved delivery to the platform's upload page and records the result.
 import { constants, existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
@@ -20,6 +21,7 @@ export type PlatformReceipt = {
   tagsVerified?: boolean;
 };
 
+/** Everything needed to publish one approved post. */
 type Dispatch = {
   delivery: Delivery;
   account: Account;
@@ -30,6 +32,7 @@ type Dispatch = {
   instructions: string[];
 };
 
+/** A platform that SMM could post to by itself. None exists yet, so the owner finishes each post in Studio. */
 export interface PublishingAdapter {
   checkIdentity(account: Account): Promise<string | null>;
   submit(dispatch: Dispatch): Promise<PlatformReceipt | null>;
@@ -66,6 +69,7 @@ const studios: Record<Platform, Record<Exclude<BrowserTarget, 'connect'>, string
   },
 };
 
+/** Sites that a post link may point to. */
 const receiptHosts: Record<Platform, string[]> = {
   TikTok: ['www.tiktok.com', 'tiktok.com', 'vm.tiktok.com'],
   YouTube: ['www.youtube.com', 'youtube.com', 'youtu.be', 'studio.youtube.com'],
@@ -103,6 +107,7 @@ function officialStudio(account: Account, target: BrowserTarget) {
   return studios[account.platform][target];
 }
 
+/** Stops when the account is no longer the one that was approved. */
 function approvedAccount(store: Store, job: Delivery) {
   const account = store.getAccount(job.accountId);
   if (!account || account.workspaceId !== job.workspaceId || account.platform !== job.approved.platform ||
@@ -110,6 +115,7 @@ function approvedAccount(store: Store, job: Delivery) {
   return account;
 }
 
+/** Stops when Studio shows a different account. */
 function exactIdentity(account: Account, identity: unknown) {
   if (typeof identity !== 'string' || (identity.trim() !== account.identity && handle(account.platform, identity) !== account.identity)) {
     reject(`Verify the exact account in Studio: ${account.identity}`, 409);
@@ -120,11 +126,13 @@ function update(store: Store, job: Delivery, status: Delivery['status'], data: I
   return store.mutate('delivery.update', { deliveryId: job.id, expectedStatus: job.status, status, ...data }) as Delivery;
 }
 
+/** Records what Studio showed, after comparing it with the approved post. */
 function acceptReceipt(store: Store, job: Delivery, account: Account, value: Input) {
   exactIdentity(account, value.identity);
   if (value.status !== 'scheduled' && value.status !== 'published') reject('Choose the confirmed status shown in Studio.');
   if (value.status === 'scheduled' && job.approved.mode !== 'schedule') reject('This delivery was approved to publish immediately.', 409);
   const rawTime = requiredText(value.confirmedAt, 'the time shown in Studio');
+  // A full date and time with its offset, such as 2026-01-31T19:30:00+03:00.
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(rawTime) || !Number.isFinite(Date.parse(rawTime))) {
     reject('Enter the platform-confirmed date, time, and timezone.');
   }
@@ -148,6 +156,7 @@ function acceptReceipt(store: Store, job: Delivery, account: Account, value: Inp
   return update(store, job, value.status, { confirmedAt, platformUrl: platformUrl ?? job.platformUrl });
 }
 
+/** Copies the approved file into the folder of this delivery. */
 async function stageAsset(store: Store, job: Delivery, directory: string, id: string, kind: 'video' | 'cover') {
   const asset = store.getMedia(id);
   if (!asset || asset.workspaceId !== job.workspaceId || !(asset.mime.startsWith(kind === 'video' ? 'video/' : 'image/'))) {
@@ -158,10 +167,12 @@ async function stageAsset(store: Store, job: Delivery, directory: string, id: st
   const source = mediaPath(store.directory, asset.id);
   const target = join(directory, `${kind}${extension}`);
   if ((await stat(source)).size !== asset.size) reject(`The approved ${kind} is incomplete.`, 409);
+  // FICLONE copies instantly where the disk supports it, and normally elsewhere.
   await copyFile(source, target, constants.COPYFILE_FICLONE);
   return target;
 }
 
+/** Runs one action at a time for each account. */
 export function createRunner(getStore: () => Store, { scratchDir, browser, adapters = {} }: RunnerOptions) {
   const activeAccounts = new Set<string>();
   let closed = false;
@@ -177,6 +188,7 @@ export function createRunner(getStore: () => Store, { scratchDir, browser, adapt
     return browser.open(account, url, { window: true });
   }
 
+  /** Checks the sign-in, puts the approved files and text in one folder, and opens the upload page. */
   async function prepare(store: Store, job: Delivery, account: Account, adapter?: PublishingAdapter) {
     if (job.status !== 'queued' || job.uncertain) reject('This delivery is no longer ready to prepare. Check its status and verify Studio before retrying.', 409);
     let running = update(store, job, 'running', { issue: null, uncertain: false });
@@ -216,6 +228,7 @@ export function createRunner(getStore: () => Store, { scratchDir, browser, adapt
         return { mode: 'assisted', shown, ...dispatch, delivery: running, approved: running.approved,
           message: `Studio opened for ${account.identity}. Check the account, apply the approved post, then record the result.` };
       }
+      // From here the post may be live even if SMM stops, so it stays uncertain until it is confirmed.
       running = update(store, running, 'running', { uncertain: true });
       const receipt = await adapter.submit({ ...dispatch, delivery: running });
       if (!receipt) reject('Studio has not confirmed this delivery. Verify it before retrying.', 409);
@@ -227,6 +240,7 @@ export function createRunner(getStore: () => Store, { scratchDir, browser, adapt
     }
   }
 
+  /** Entry point for every runner action. */
   async function execute(input: Input) {
     if (closed) reject('The local runner is closed.', 503);
     const action = input.action;

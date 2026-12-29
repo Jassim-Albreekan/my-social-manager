@@ -1,3 +1,4 @@
+// Knows which accounts are signed in, opens their browsers, and checks them again every 6 hours.
 import { existsSync } from 'node:fs';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -32,8 +33,10 @@ function conflict(message: string): never {
   throw Object.assign(new Error(message), { statusCode: 409 });
 }
 
+/** Whether two handles are the same, ignoring capital letters. */
 const same = (a: string, b: string) => a.normalize('NFKC').toLowerCase() === b.normalize('NFKC').toLowerCase();
 
+/** Turns what the page showed into a sign-in status. */
 function verdict(account: Account, { signedIn, identity }: Found): { status: SessionStatus; message?: string } {
   if (!signedIn) return { status: 'sign_in_needed' };
   if (identity === null) return { status: 'signed_in', message: `Signed in, but SMM could not read the account name. Check that it is ${account.identity}.` };
@@ -101,6 +104,7 @@ export function createSignIns(getStore: () => Store, { root, browser, retry = RE
     return true;
   }
 
+  /** Reads one account and records the result. */
   async function inspect(account: Account) {
     const key = browserOf(account);
     if (closed || using(windows, key)) return;
@@ -135,6 +139,7 @@ export function createSignIns(getStore: () => Store, { root, browser, retry = RE
     return next;
   }
 
+  /** Opens a normal Edge window, and checks the accounts again when it closes. */
   async function openWindow(account: Account, url: string) {
     const use = { id: account.id, key: browserOf(account) };
     // From here on, no page or check starts in this profile.
@@ -154,6 +159,7 @@ export function createSignIns(getStore: () => Store, { root, browser, retry = RE
     }
   }
 
+  /** Opens the browser that SMM shows inside its own page. */
   async function openInside(account: Account, url: string) {
     const { id } = account;
     const live = lives.get(id);
@@ -197,6 +203,7 @@ export function createSignIns(getStore: () => Store, { root, browser, retry = RE
     }));
   }
 
+  /** What each account is doing now. A later line replaces an earlier one. */
   function notes(): Record<string, SignInNote> {
     const result: Record<string, SignInNote> = {};
     for (const [id, message] of messages) result[id] = { message };

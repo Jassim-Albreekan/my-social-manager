@@ -1,3 +1,4 @@
+// The Media library, Templates, and Review pages, and the posting profile form.
 import { dayInZone } from './calendar-time.js';
 import { AI_ANSWERS, KEEP, PROMOTIONS, RULES, accountDefault, accountProfile, checkPost, missingAnswers, platformVisibility, postText, resolveFields, studioChecklist } from './platform-rules.js';
 import { picker } from './picker.js';
@@ -39,6 +40,7 @@ const asLabel = media => media ? media.filename : 'Unknown video';
 
 const same = values => values.map(value => [value, value]);
 
+/** A box that lets one platform differ from the template. */
 function override(label, field, destination, input) {
   const active = Object.hasOwn(destination, field);
   return `<div class="field wide"><label class="checkline"><input type="checkbox" data-override-enable="${field}" ${active ? 'checked' : ''}>${label}</label><div data-override-field="${field}" ${active ? '' : 'hidden'}>${input}</div></div>`;
@@ -106,6 +108,7 @@ function visibilityChoice(account, template, destination) {
     ...(saved && !offered.includes(saved) ? [[saved, `${saved} (not available on ${platform})`]] : [])], saved);
 }
 
+/** The card of one account in the template editor. */
 function destinationEditor(account, template, current, state) {
   const destination = current ?? { mode: 'schedule' };
   const rule = RULES[account.platform];
@@ -133,6 +136,7 @@ function destinationEditor(account, template, current, state) {
   </details>`;
 }
 
+/** The list of templates, or the editor when a template or video is chosen. */
 export function renderTemplates(state, params) {
   const videos = state.media.filter(isVideo);
   const template = state.templates.find(entry => entry.id === params.get('template'));
@@ -282,6 +286,7 @@ export function startOverride(form, box) {
   if (box.checked && target && !target.value) target.value = form.elements[field][0]?.value ?? form.elements[field].value;
 }
 
+/** Collects the whole form for saving. */
 export function readTemplate(form, submitter, state) {
   const ready = submitter?.value === 'ready';
   const destinations = cards(form, state).filter(({ row }) => included(row)).map(({ row, account }) => {
@@ -333,6 +338,7 @@ function viewUrl(view, workspace, values = {}) {
 const coverName = (post, state) => post.coverMediaId ? state.media.find(media => media.id === post.coverMediaId)?.filename ?? 'Cover image' : post.coverSeconds == null ? 'Platform default' : `${post.coverSeconds} seconds`;
 const showList = value => value?.length ? value.join(', ') : 'None';
 
+/** The final post in Review, with the old and new value where something changed. */
 function proofFields(current, previous, state) {
   const zone = state.workspace.timezone;
   const schedule = post => post.mode === 'now' ? 'Post after approval' : formatDate(post.scheduledAt, zone);
@@ -382,6 +388,7 @@ export function renderReview(state, selected) {
     </section>`).join('')}</div>` : `<section class="panel panel-lavender"><p class="empty">Ready templates appear here after you send them to review.</p><a class="button" href="${viewUrl('templates',state.workspace.id)}" data-nav>Open Templates</a></section>`}`;
 }
 
+/** Moves the video to the cover frame. */
 export function setCoverFrame(video, value) {
   const requested = Number(value);
   if (!video || !Number.isFinite(requested) || requested < 0) throw new Error('Enter a valid frame time.');

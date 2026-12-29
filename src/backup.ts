@@ -1,3 +1,4 @@
+// Backup and restore. A backup is one file: "SMM1", the length of the file list, the list, the database, then the media.
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, open, rm, stat, unlink } from 'node:fs/promises';
@@ -9,22 +10,26 @@ import type { createStore } from './store.ts';
 type Store = ReturnType<typeof createStore>;
 type Entry = { name: string; size: number; sha256: string };
 const magic = Buffer.from('SMM1');
+/** Only these names are allowed inside a backup, so it cannot write anywhere else. */
 const mediaName = /^media\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const sqliteName = 'smm.sqlite';
 const maxManifest = 8 * 1024 * 1024;
 
+/** SHA-256 of a file. */
 async function fingerprint(path: string) {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest('hex');
 }
 
+/** Where a media file is stored. */
 export function mediaPath(directory: string, id: string) {
   const name = `media/${id}`;
   if (!mediaName.test(name)) throw new Error('Invalid media identifier.');
   return join(directory, name);
 }
 
+/** Produces the backup piece by piece, so large videos never fill the memory. */
 export async function* exportBackup(store: Store, scratch: string) {
   const snapshot = join(scratch, `${randomUUID()}.sqlite`);
   const sources = new Map([[sqliteName, snapshot]]);
@@ -55,6 +60,7 @@ export async function* exportBackup(store: Store, scratch: string) {
   }
 }
 
+/** Checks the file list before anything is unpacked. */
 function parseManifest(value: unknown): Entry[] {
   if (!Array.isArray(value) || !value.length) throw new Error('The backup contains no files.');
   const names = new Set<string>();
@@ -70,6 +76,7 @@ function parseManifest(value: unknown): Entry[] {
   return value as Entry[];
 }
 
+/** Checks that the database opens and belongs to SMM. */
 function validateDatabase(path: string) {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
@@ -83,6 +90,7 @@ function validateDatabase(path: string) {
   }
 }
 
+/** Unpacks into a new folder and compares every file with its fingerprint. */
 export async function unpackBackup(source: string, directory: string) {
   const file = await open(source, 'r');
   let position = 0;
@@ -117,6 +125,7 @@ export async function unpackBackup(source: string, directory: string) {
   validateDatabase(join(directory, sqliteName));
 }
 
+/** Deletes the folder of a failed restore, and refuses any other folder. */
 export async function discardRestore(root: string, directory: string) {
   const target = resolve(directory);
   if (target !== resolve(root) + sep + basename(target) || !/^data-[0-9a-f-]{36}$/.test(basename(target))) {

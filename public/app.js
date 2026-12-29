@@ -1,3 +1,4 @@
+// The main page script. It loads the data, draws the current page, and handles every button and form.
 import { renderCalendar, renderAnalytics, bindInsights } from './insights.js';
 import { createLive } from './live.js';
 import { bindPickers } from './picker.js';
@@ -32,6 +33,7 @@ function notify(message, kind = 'good') {
   toastTimer = setTimeout(() => { announcement.textContent = ''; }, kind === 'error' ? 9000 : 5000);
 }
 
+/** Calls the server and turns a failed answer into an error with its message. */
 async function request(path, options) {
   const response = await fetch(path, options);
   if (!response.ok) {
@@ -120,12 +122,14 @@ function showAccount(accountId, shown) {
   else notify('The account opened in a separate window. Close it when you are done.');
 }
 
+/** Saves a change, then loads the data again. */
 async function mutate(action, payload) {
   const result = await call('/api/mutate', { action, payload });
   await load();
   return result;
 }
 
+/** Loads the workspace and draws the page. A quiet load leaves a page alone while the owner uses it. */
 async function load({ quiet = false, keepForm = false } = {}) {
   const id = ++requestId;
   const requested = params.get('workspace');
@@ -174,6 +178,7 @@ function keepEditing(result) {
   signInAll.follow().catch(showError);
 }
 
+/** Opens a page. The address keeps the page, workspace, and filters. */
 function go(view, patch = {}) {
   const next = currentView() === view ? new URLSearchParams(params) : new URLSearchParams({ workspace: state.workspace.id });
   next.set('view', view);
@@ -205,6 +210,7 @@ function showError(error) {
   notify(error.message || 'SMM could not finish the operation.', 'error');
 }
 
+/** Draws the whole page from the current data. */
 function render() {
   const view = currentView();
   for (const id of [...mediaSelection]) if (!state.media.some(asset => asset.id === id)) mediaSelection.delete(id);
@@ -269,6 +275,7 @@ modal.addEventListener('submit', event => {
   });
 });
 
+/** Runs one action at a time and shows its error. */
 async function run(action) {
   if (busy) return;
   busy = true;
@@ -285,6 +292,7 @@ function editWorkspace(workspace) {
   });
 }
 
+/** Asks before deleting anything. */
 function confirmRemoval(action, id, name, detail) {
   const workspaceId = action === 'workspace.delete' ? id : state.workspace.id;
   const fallback = action === 'workspace.delete' && workspaceId === state.workspace.id
@@ -329,6 +337,7 @@ async function upload(file) {
   return (await response.json()).result;
 }
 
+/** Uploads the chosen files one by one. A failed file does not stop the others. */
 async function importMedia(files) {
   const errors = [];
   let imported = 0;
@@ -352,6 +361,7 @@ function batchDefaults() {
   });
 }
 
+/** Asks once, then approves the selected templates. */
 function approve(selected) {
   const reviews = state.reviews.filter(review => selected.includes(review.template.id) && !review.error);
   if (!reviews.length) return;
@@ -366,6 +376,7 @@ function approve(selected) {
   });
 }
 
+/** The approved text and settings, with copy buttons for Studio. */
 function handoffDetails(job, result) {
   const post = job.approved;
   const cover = result?.coverPath ?? (post.coverSeconds == null ? 'Choose in Studio' : `${post.coverSeconds} seconds`);
@@ -378,6 +389,7 @@ function handoffDetails(job, result) {
   return `<dl class="proof-details">${fields.map(([key, value]) => `<dt>${key}</dt><dd class="h-stack"><span class="wrap" dir="auto">${e(value || 'None')}</span>${value && copyable.has(key) ? button(`Copy ${key.toLowerCase()}`, { action:'copy-handoff', value, kind:'tiny' }) : ''}</dd>`).join('')}</dl>`;
 }
 
+/** One delivery and the steps that fit its status. */
 function deliveryDialog(job, result) {
   if (!job) return;
   const controls = [];
@@ -455,6 +467,7 @@ function openWorkspaceWindow(id) {
   if (!window.open(url.href, `SMM-${crypto.randomUUID()}`, 'popup,width=1260,height=850')) throw new Error('Allow SMM to open a new window.');
 }
 
+// Links with data-nav change the page. Buttons with data-action run the action of that name.
 document.addEventListener('click', event => {
   const link = event.target.closest('a[data-nav]');
   if (link && event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) {
@@ -610,6 +623,7 @@ app.addEventListener('keyup', event => { if (event.target.type === 'datetime-loc
 // The browser cannot focus an invalid field inside a closed card, so open the card first.
 app.addEventListener('invalid', event => event.target.closest('details')?.setAttribute('open', ''), true);
 
+// Saves the template or the workspace settings.
 app.addEventListener('submit', event => {
   if (!['templateForm', 'settingsForm'].includes(event.target.id)) return;
   event.preventDefault();

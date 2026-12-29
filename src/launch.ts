@@ -1,3 +1,4 @@
+// Starts SMM. It runs the server if needed, then opens SMM in an Edge window or in the default browser.
 import { spawn } from 'node:child_process';
 import { existsSync, closeSync, openSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
@@ -11,6 +12,7 @@ const port = Number(process.env.SMM_PORT ?? 43961);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid SMM port.');
 const url = `http://127.0.0.1:${port}`;
 
+/** Whether SMM already answers on its port. */
 async function ready() {
   try {
     const response = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1000) });
@@ -19,6 +21,7 @@ async function ready() {
   } catch { return false; }
 }
 
+/** Starts a program that keeps running after this one ends. */
 async function spawnDetached(executable: string, args: string[], output: number | 'ignore', hideWindow: boolean) {
   const child = spawn(executable, args, { detached: true, stdio: ['ignore', output, output], windowsHide: hideWindow });
   await new Promise<void>((resolve, reject) => { child.once('error', reject); child.once('spawn', resolve); });
@@ -31,6 +34,7 @@ if (!(await ready())) {
   try {
     await spawnDetached(process.execPath, [fileURLToPath(new URL('./server.ts', import.meta.url))], logfile, true);
   } finally { closeSync(logfile); }
+  // Give the server about 11 seconds to start.
   for (let attempt = 0; attempt < 45; attempt++) {
     await setTimeout(250);
     if (await ready()) break;

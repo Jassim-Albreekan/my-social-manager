@@ -1,3 +1,4 @@
+// The records that SMM saves and sends to its pages.
 export const PLATFORMS = ['TikTok', 'YouTube', 'Instagram', 'Facebook', 'X'] as const;
 export type Platform = typeof PLATFORMS[number];
 export type SessionStatus = 'unknown' | 'signed_in' | 'sign_in_needed';
@@ -51,6 +52,7 @@ export interface Media {
   createdAt: string;
 }
 
+/** The parts of a post that a platform card may change. */
 export interface PostFields {
   title: string;
   caption: string;
@@ -68,6 +70,7 @@ export interface SharedAnswers {
   promotion?: string;
 }
 
+/** One platform card: the account, and only what differs from the template. */
 export interface Destination extends Partial<PostFields> {
   accountId: string;
   settings?: Record<string, string>;
@@ -75,6 +78,7 @@ export interface Destination extends Partial<PostFields> {
   scheduledAt?: string | null;
 }
 
+/** One video with the text and settings that all platforms share. */
 export interface Template extends PostFields, SharedAnswers {
   id: string;
   workspaceId: string;
@@ -86,6 +90,7 @@ export interface Template extends PostFields, SharedAnswers {
   updatedAt: string;
 }
 
+/** The exact post that the owner approved for one account. */
 export interface ApprovedPost extends PostFields, SharedAnswers {
   mediaId: string;
   platform: Platform;
@@ -105,6 +110,7 @@ export interface PostChecks {
   limit: number | null;
 }
 
+/** One approved post on its way to one account. */
 export interface Delivery {
   id: string;
   workspaceId: string;
@@ -123,6 +129,7 @@ export interface Delivery {
 export const METRICS = ['views', 'likes', 'comments', 'shares', 'watchMinutes'] as const;
 export type Metrics = Partial<Record<typeof METRICS[number], number>>;
 
+/** The numbers of one video at one moment. */
 export interface Snapshot {
   id: string;
   workspaceId: string;
