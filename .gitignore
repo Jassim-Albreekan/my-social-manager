@@ -1,0 +1,10 @@
+runtime/
+release/
+node_modules/
+.smm-test/
+.gstack/
+*.smm-backup
+*.sqlite*
+
+graphify-out/
+.superpowers/

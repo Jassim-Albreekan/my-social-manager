@@ -1,0 +1,79 @@
+.insights-page { display: grid; gap: 16px; min-width: 0; }
+.insight-panel { min-width: 0; padding: 18px; border: 1px solid #e7deed; border-radius: 14px; background: #fff; }
+.insight-panel h2 { margin: 0 0 12px; font-size: 1rem; }
+.insight-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.insight-toolbar label, .insight-panel label { font-size: .82rem; font-weight: 600; }
+.insight-toolbar button, .insight-toolbar input:not([type=checkbox]), .insight-toolbar select,
+.insight-panel button, .insight-panel select, .insight-panel input:not([type=checkbox]), .calendar-day-header button {
+  min-height: 36px; padding: 6px 10px; border: 1px solid #d8cce3; border-radius: 8px; background: #fff; color: #292039;
+  font: inherit; box-sizing: border-box;
+}
+.insight-toolbar button, .insight-panel button, .calendar-day-header button { cursor: pointer; font-size: .83rem; font-weight: 600; }
+.insight-toolbar button:hover, .insight-panel button:hover, .calendar-day-header button:hover { background: #f4eef9; }
+.insight-toolbar button:focus-visible, .insight-toolbar input:focus-visible, .insight-toolbar select:focus-visible,
+.insight-panel :is(button, input, select):focus-visible, .calendar-grid a:focus-visible { outline: 2px solid #6d4983; outline-offset: 2px; }
+.insight-toolbar .insight-selected, .insight-panel .insight-primary { background: #6e4885; color: white; border-color: #6e4885; }
+.insight-filters { align-items: end; padding: 12px; background: #f2ebf8; border-radius: 12px; }
+.insight-filters label, .insight-panel label:has(> select), .insight-panel label:has(> input:not([type=checkbox])) { display: grid; gap: 5px; }
+.insight-segments, .calendar-nav { display: flex; gap: 4px; }
+.calendar-zones { padding: 3px 0; }
+.calendar-zones input { min-width: 10rem; }
+.calendar-zones .insight-chip { border-radius: 30px; background: #f4edf9; min-height: 30px; }
+.insight-chip span { padding-left: 5px; font-size: 1.05em; }
+.calendar-grid { display: grid; gap: 1px; border: 1px solid #e4d8ec; background: #e8dff0; border-radius: 13px; overflow: hidden; }
+.calendar-3day { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.calendar-week, .calendar-month { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.calendar-year { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.calendar-day { min-width: 0; min-height: 105px; background: #fff; padding: 7px; }
+.calendar-week .calendar-day, .calendar-3day .calendar-day { min-height: 310px; }
+.calendar-day-header { display: flex; align-items: center; gap: 5px; justify-content: space-between; font-weight: 650; padding: 4px 3px 8px; font-size: .79rem; }
+.calendar-today .calendar-day-header { color: #6d4983; }
+.calendar-today { background: #fcf8ff; }
+.calendar-off-month { background: #f7f4f9; }
+.calendar-event { display: grid; gap: 3px; color: #292039; text-decoration: none; background: #f1e9f9; border: 1px dashed #a488ba; border-radius: 8px; margin-bottom: 6px; padding: 7px; font-size: .76rem; overflow-wrap: anywhere; }
+.calendar-event:hover { text-decoration: underline; }
+.calendar-confirmed { background: #e8f4ed; border: 1px solid #bddbc9; }
+.calendar-event-time { font-size: .68rem; font-weight: 700; }
+.calendar-account { font-size: .71rem; }
+.calendar-alternates { display: grid; gap: 3px; border-top: 1px solid #d7c9e0; margin-top: 3px; padding-top: 4px; font-size: .69rem; }
+.calendar-empty { display: block; padding: 2px 4px; }
+.insight-muted { color: #665a71; font-size: .82em; }
+.insight-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 50%; color: white; font: 700 .8rem/1 system-ui; vertical-align: middle; }
+.calendar-account .insight-icon { width: 15px; height: 15px; font-size: .58rem; }
+.insight-analytics-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; }
+.insight-analytics-filter fieldset { border: 1px solid #e7deed; border-radius: 8px; display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 7px 10px 9px; }
+.insight-analytics-filter legend { padding: 0 4px; font-size: .77rem; }
+.insight-check { display: flex; align-items: center; gap: 4px; min-height: 29px; cursor: pointer; }
+.insight-date-inputs:not([hidden]) { display: flex; gap: 7px; }
+.insight-analytics-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.insight-analytics-panels .insight-panel:first-child { background: #f5eef8; }
+.insight-metrics { display: flex; gap: 9px; flex-wrap: wrap; }
+.insight-metrics > span { display: grid; gap: 3px; padding: 8px 10px; border-radius: 9px; background: #fff9; font-size: .79rem; }
+.insight-metrics strong { font-size: 1.09rem; }
+.dashboard-metrics { margin-bottom: 6px; }
+.insight-trend { display: grid; grid-template-columns: repeat(7, minmax(26px, 1fr)); gap: 6px; text-align: center; font-size: .72rem; }
+.insight-trend > div { min-width: 0; }
+.insight-bar-track { height: 112px; display: flex; align-items: end; justify-content: center; border-bottom: 1px solid #e9e1ef; }
+.insight-bar-track i { width: 64%; border-radius: 4px 4px 0 0; background: #8760a2; }
+.insight-bar-track .no-sample { background: #e9e1ef; }
+.insight-table-wrap { overflow-x: auto; }
+.insight-table { width: 100%; border-collapse: collapse; font-size: .79rem; text-align: left; }
+.insight-table :is(td, th) { padding: 8px 5px; border-bottom: 1px solid #f0eaf4; }
+.insight-table th small { display: block; margin-top: 3px; }
+.insight-sync-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #efe9f4; padding: 8px 0; font-size: .83rem; }
+.insight-sync-row > span:nth-child(2) { display: grid; gap: 2px; flex: 1; }
+.insight-import { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin-top: 14px; }
+.insight-import input[type=file] { max-width: 100%; }
+.insight-entry { border-top: 1px solid #efe9f4; margin-top: 10px; padding-top: 10px; }
+.insight-entry summary { cursor: pointer; font-weight: 650; }
+.insight-entry input[type=number] { width: 8rem; }
+@container page (max-width: 770px) {
+  .calendar-week, .calendar-month { overflow-x: auto; grid-template-columns: repeat(7, minmax(106px, 1fr)); }
+  .calendar-year { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .insight-analytics-panels { grid-template-columns: 1fr; }
+}
+@container page (max-width: 560px) {
+  .calendar-year { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .calendar-3day .calendar-day { padding: 4px; }
+  .insight-panel { padding: 12px; }
+}
